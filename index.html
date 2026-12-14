@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rasuwa flood minute by minute</title>
+<meta name="claude:search" content="An exploded, layered map of the 26 August 2026 Bhote Koshi and Trishuli flash flood in Nepal. A time slider moves the flood front minute by minute from the glacier collapse to Malekhu, a second slider tests how many lives an earlier alert could have saved, and a Meridian panel models a layered warning network of sensing nodes, satellite, local mesh, phones, sirens and lights. Paper-cut terrain sheets with flood, infrastructure, people, warning and Meridian layers that pull apart in 3D. Also a flood timeline, early warning lead time explainer and disaster dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:wght@500&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+/* Layout idea: a paper model on a drafting table at left (sticky), a column of instrument cards at right. Single light theme by choice. */
+:root{color-scheme:light;--table:#d8d4cb;--paper:#f6f5f1;--card:#ffffff;--ink:#1c2330;--ink2:#5d6778;--ink3:#8a93a3;--rule:#e2e5ea;
+  --mer:#1d9e75;--red:#e2482b;--water:#2f7fb0;--safe:#1f7a8c;--amber:#d99a1c;
+  --display:"Instrument Serif",Georgia,serif;--body:"Instrument Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--table)}
+body{font:14px/1.4 var(--body);color:var(--ink);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3)}
+.mono{font-family:var(--mono)}
+button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(340px,480px);gap:20px;max-width:1360px;margin:0 auto;padding:20px}
+#left{position:sticky;top:20px;align-self:start;min-width:0}
+#stage{position:relative;width:100%;aspect-ratio:1/0.95;perspective:1700px;overflow:hidden;cursor:grab;touch-action:pan-y;user-select:none;border-radius:16px;
+  background:radial-gradient(ellipse at 50% 55%,#e3dfd6 0%,#d8d4cb 60%,#cdc8bd 100%)}
+#stage.turning{cursor:grabbing}
+#world{position:absolute;left:50%;top:50%;width:660px;height:636px;margin:-318px 0 0 -330px;transform-style:preserve-3d;will-change:transform}
+.layer{position:absolute;inset:0;width:660px;height:636px;transform-style:preserve-3d;pointer-events:none}
+canvas.band{filter:drop-shadow(0 1px 1.5px rgba(28,35,48,.35))}
+.sheet svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.sheet .frame{fill:rgba(255,255,255,var(--fa,0));stroke:rgba(28,35,48,var(--sa,0));stroke-width:1}
+.tab{position:absolute;left:0;top:-19px;padding:2px 7px 3px;border-radius:5px 5px 0 0;background:var(--ink);color:#fff;font:500 10px/1.3 var(--mono);white-space:nowrap;opacity:var(--ta,0)}
+.sheet text{font-family:var(--mono);font-size:10px;fill:var(--ink);paint-order:stroke;stroke:rgba(255,255,255,.9);stroke-width:3px;stroke-linejoin:round}
+.sheet text.place{font-family:var(--display);font-style:italic;font-size:15px}
+.sheet text.region{font-family:var(--body);font-size:10px;font-weight:600;letter-spacing:.14em;fill:rgba(28,35,48,.55);stroke:none}
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:12px}
+#toggle{appearance:none;border:0;border-radius:999px;padding:10px 18px 11px;background:var(--ink);color:#fff;font:600 13px/1 var(--body);cursor:pointer}
+#toggle:hover{background:#2a3345}
+#bar label{display:flex;align-items:center;gap:8px;font-size:12px;color:#4b5261}
+#bar input{width:120px;accent-color:var(--ink)}
+#hint{font-size:12px;color:#4b5261;margin-left:auto}
+.seg{display:flex;align-items:center;gap:3px;padding:3px;border-radius:10px;background:rgba(255,255,255,.55);font-size:12px;color:#4b5261}
+.seg span{padding:0 6px 0 7px}
+.seg button{appearance:none;border:0;border-radius:7px;padding:6px 10px 7px;background:none;font:500 12px/1 var(--body);color:var(--ink2);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:#4b5261}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px;border-radius:50%}
+@media (max-width:900px){#app{grid-template-columns:1fr;padding:16px}#left{position:static}#hint{display:none}}
+</style>
+<main id="app">
+<div id="left">
+  <div id="stage" aria-label="Layered map of the flood corridor. Drag to turn.">
+    <div id="world"></div>
+  </div>
+  <div id="bar">
+    <button id="toggle" type="button">Put it back together</button>
+    <label for="sep">Separation <input id="sep" type="range" min="0" max="100" value="78"></label>
+    <div class="seg" role="group" aria-label="Scenario shown on the map"><span>Map shows</span><button id="m-a" type="button" aria-pressed="false">Alert slider</button><button id="m-m" type="button" aria-pressed="true">Meridian</button></div>
+    <span id="hint">Drag the model to turn it.</span>
+  </div>
+  <div class="legend">
+    <span><i style="background:none;border:1.5px solid var(--ink)"></i>10 people in the flood's path (estimate)</span>
+    <span><i style="background:var(--red)"></i>10 lives lost</span>
+    <span><i id="lg-s" style="background:var(--mer)"></i>10 lives saved in the scenario shown</span>
+    <span><i style="background:var(--mer);border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)"></i>Meridian node</span>
+    <span><i style="background:var(--ink);border-radius:2px"></i>hydropower site</span>
+    <span><i style="background:var(--ink);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)"></i>river gauge</span>
+  </div>
+</div>
+
+<div id="side">
+<style>
+#side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--card);border-radius:12px;box-shadow:inset 0 0 0 1px var(--rule);padding:16px 18px}
+h1{margin:5px 0 6px;font:italic 400 34px/1.1 var(--display);letter-spacing:-.005em;text-wrap:balance}
+.card p{margin:0;color:var(--ink2)}
+.brand{display:flex;align-items:center;gap:8px;margin:-2px 0 10px;color:var(--ink2);font-size:13px}
+.brand b{color:var(--ink);font-weight:600}
+.brand .meta{margin-left:auto;font:11px var(--mono);color:var(--ink3)}
+</style>
+<section class="card">
+  <div class="brand"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><path d="M1.5 16.5 7.6 5l3.3 5.6 2-2.9 5.6 8.8z" fill="#1c2330"/><path d="M3 18.5c2-1.6 4-1.6 6 0s4 1.6 6 0" fill="none" stroke="#e2482b" stroke-width="1.6" stroke-linecap="round"/></svg><b>Bhote Koshi and Trishuli</b><span class="meta">26 Aug 2026</span></div>
+  <span class="eyebrow">Rasuwa flood, Nepal</span>
+  <h1>Minute by minute, down the valley</h1>
+  <p>At 08:37 a mass of ice and rock fell from Langtang Lirung. The flood crossed the border eight minutes later. Nepal's text alert went out at 09:15, 38 minutes after the collapse. Move the clock to follow the flood, then move the alert to see what those minutes were worth.</p>
+</section>
+
+<style>
+.row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+#clock{font:500 30px/1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#plus{font:13px var(--mono);color:var(--ink2)}
+input[type=range].big{appearance:none;display:block;width:100%;height:26px;margin:8px 0 2px;background:transparent;cursor:pointer}
+input.big::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--trk);box-shadow:inset 0 0 0 1px rgba(28,35,48,.1)}
+input.big::-moz-range-track{height:8px;border-radius:4px;background:var(--trk);box-shadow:inset 0 0 0 1px rgba(28,35,48,.1)}
+input.big::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:var(--th,#fff);box-shadow:0 0 0 1.5px var(--ink),inset 0 0 0 2.5px #fff,0 2px 4px rgba(28,35,48,.25)}
+input.big::-moz-range-thumb{width:19px;height:19px;border:2.5px solid #fff;border-radius:50%;background:var(--th,#fff);box-shadow:0 0 0 1.5px var(--ink)}
+#time{--trk:linear-gradient(90deg,#e2482b 0 36%,#eeb49f 36% 54%,#e6e8ec 54%);--th:var(--red)}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--ink3)}
+.btns{display:flex;gap:6px;margin-top:10px}
+.btns button{appearance:none;border:0;border-radius:8px;padding:7px 12px 8px;background:#eef0f3;color:var(--ink);font:500 13px/1 var(--body);cursor:pointer}
+.btns button:hover{background:#e3e6ea}
+.btns #play{background:var(--ink);color:#fff;min-width:74px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);margin-top:14px}
+.nums div+div{border-left:1px solid var(--rule);padding-left:14px}
+.nums output{display:block;font-size:21px;font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin-top:1px}
+.nums output span{font-size:12px;font-weight:500;color:var(--ink2);margin-left:3px}
+#now{margin-top:12px;padding:9px 11px;border-radius:8px;background:#f3f4f6;color:var(--ink);font-size:13px}
+#now b{font:500 12px var(--mono);color:var(--red);margin-right:6px}
+#next{margin-top:8px;font-size:13px;color:var(--ink2)}
+svg.chart{display:block;width:100%;height:auto;margin-top:12px;overflow:visible}
+svg.chart text{font:10px var(--mono);fill:var(--ink3)}
+svg.chart .grid{stroke:var(--rule);stroke-width:1}
+</style>
+<section class="card">
+  <div class="row"><label class="eyebrow" for="time">Clock, Nepal time</label><span id="plus"></span></div>
+  <div class="row" style="margin-top:4px"><output id="clock" for="time"></output><span class="mono" id="where" style="font-size:12px;color:var(--ink2);text-align:right"></span></div>
+  <input class="big" id="time" type="range" min="0" max="195" step="1" value="50" aria-label="Minutes since the collapse">
+  <div class="ends"><span>08:37 collapse</span><span>11:52 past Malekhu</span></div>
+  <div class="btns"><button id="play" type="button">Play</button><button id="back" type="button" aria-label="One minute back">−1 min</button><button id="fwd" type="button" aria-label="One minute forward">+1 min</button><button id="reset" type="button">08:37</button></div>
+  <div class="nums">
+    <div><span class="eyebrow">Flood front</span><output id="n-km"></output></div>
+    <div><span class="eyebrow">Speed</span><output id="n-v"></output></div>
+    <div><span class="eyebrow">Sites hit</span><output id="n-inf"></output></div>
+  </div>
+  <div id="now"></div>
+  <div id="next"></div>
+  <svg class="chart" id="td" viewBox="0 0 444 196" role="img" aria-label="Distance the flood had travelled against time, with the moment the alert was sent"></svg>
+</section>
+
+<style>
+#lost{font:600 44px/1 var(--body);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--red)}
+#lost-of{color:var(--ink2);font-size:13px;margin-top:4px}
+.dist{display:grid;grid-template-columns:74px 1fr 118px;align-items:center;gap:8px;margin-top:7px;font-size:13px}
+.dist .track{height:8px;border-radius:4px;background:#eef0f3;overflow:hidden}
+.dist .fill{height:100%;width:0;background:var(--red);border-radius:4px}
+.dist output{font:12px var(--mono);color:var(--ink2);text-align:right;white-space:nowrap}
+.fine{font-size:12px;color:var(--ink3);margin-top:10px}
+</style>
+<section class="card">
+  <span class="eyebrow">Lives lost where the flood has passed</span>
+  <div class="row" style="margin-top:6px;align-items:flex-end"><output id="lost"></output><span class="mono" id="rate" style="font-size:12px;color:var(--ink2);text-align:right"></span></div>
+  <div id="lost-of"></div>
+  <div class="dist"><span>Rasuwa</span><div class="track"><div class="fill" id="f-R"></div></div><output id="o-R"></output></div>
+  <div class="dist"><span>Nuwakot</span><div class="track"><div class="fill" id="f-N"></div></div><output id="o-N"></output></div>
+  <div class="dist"><span>Dhading</span><div class="track"><div class="fill" id="f-D"></div></div><output id="o-D"></output></div>
+  <p class="fine">The official toll is 5,372: 1,457 bodies recovered plus 3,915 missing people declared dead in late November. Where each person was lost is not published, so the positions here are an estimate (method below). Across the border, China reported 43 dead and 519 missing at Gyirong; they are not in Nepal's count.</p>
+</section>
+
+<style>
+#alert{--trk:linear-gradient(90deg,#1f7a8c 0%,#9ccbd3 63.3%,#e2482b 63.3%,#8f2a17 100%);--th:var(--safe)}
+#a-big{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:12px}
+#a-big div+div{border-left:1px solid var(--rule);padding-left:14px}
+#a-big output{display:block;font-size:26px;font-weight:600;letter-spacing:-.015em;font-variant-numeric:tabular-nums;margin-top:2px}
+#a-saved{color:var(--safe)}
+#a-min{margin-top:12px;padding:10px 12px;border-radius:8px;background:#eef6f7;color:#12505c;font-size:14px}
+#a-min b{font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+th{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);text-align:left;padding:0 0 5px}
+td{padding:5px 0;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums}
+td:nth-child(n+2),th:nth-child(n+2){text-align:right;font-family:var(--mono);font-size:12px}
+td .pill{display:inline-block;min-width:54px;padding:1px 7px 2px;border-radius:999px;text-align:center}
+.p0{background:#fbe3dd;color:#a22f18}.p1{background:#fbefd2;color:#7d5a0b}.p2{background:#dcefF2;color:#12505c}
+.tag{display:inline-block;padding:1px 7px 2px;border-radius:999px;background:#eef0f3;color:var(--ink2);font:500 11px var(--body);letter-spacing:.02em;margin-left:6px;vertical-align:2px}
+</style>
+<section class="card">
+  <div class="row"><label class="eyebrow" for="alert">What if the alert had gone out sooner?<span class="tag">Model</span></label><output class="mono" id="a-clock" for="alert" style="font-size:13px"></output></div>
+  <input class="big" id="alert" type="range" min="0" max="60" step="1" value="38" aria-label="Minutes after the collapse that the alert is sent">
+  <div class="ends"><span>08:37 at the collapse</span><span>09:15 actual</span><span>09:37</span></div>
+  <div id="a-big">
+    <div><span class="eyebrow">Estimated lives lost</span><output id="a-dead"></output></div>
+    <div><span class="eyebrow" id="a-lbl">Lives saved</span><output id="a-saved"></output></div>
+  </div>
+  <div id="a-min"></div>
+  <svg class="chart" id="curve" viewBox="0 0 444 150" role="img" aria-label="Estimated lives lost for each minute the alert could have been sent"></svg>
+  <table>
+    <thead><tr><th>Place</th><th>Flood arrived</th><th>Actual warning</th><th>Your scenario</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="fine">Warning time is the gap between the alert reaching phones and the flood arriving. Some alerts in remote areas arrived as late as 09:42.</p>
+</section>
+
+
+<style>
+#mer{box-shadow:inset 0 0 0 1.5px var(--mer)}
+.mbrand{display:flex;align-items:center;gap:9px;margin-bottom:10px}
+.mbrand svg{flex:none}
+.mbrand b{font:500 22px/1 "Newsreader",Georgia,serif;letter-spacing:-.01em}
+.mbrand .tag{margin-left:auto}
+#lat{--trk:linear-gradient(90deg,#1d9e75,#bfe5d6);--th:var(--mer)}
+#m-big{display:grid;grid-template-columns:1fr 1fr;margin-top:12px}
+#m-big div+div{border-left:1px solid var(--rule);padding-left:14px}
+#m-big output{display:block;font-size:26px;font-weight:600;letter-spacing:-.015em;font-variant-numeric:tabular-nums;margin-top:2px}
+#m-saved{color:var(--mer);font-size:40px!important;line-height:1}
+#m-note{margin-top:12px;padding:10px 12px;border-radius:8px;background:#e9f6f1;color:#0f5a42;font-size:14px}
+#m-note b{font-weight:600}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;margin-top:6px}
+.opts label{display:flex;align-items:flex-start;gap:7px;font-size:13px;padding:3px 0;cursor:pointer}
+.opts input{accent-color:var(--mer);margin:2px 0 0;width:15px;height:15px;flex:none}
+.sub{margin-top:14px}
+.moe{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}
+.moe span{padding:5px 7px 6px;border-radius:7px;background:#f3f4f6;color:var(--ink3);font-size:11.5px;line-height:1.2}
+.moe span b{display:block;font:500 11px var(--mono)}
+.moe span.on{background:#e9f6f1;color:#0f5a42;box-shadow:inset 0 0 0 1px rgba(29,158,117,.45)}
+#m-seq{list-style:none;margin:10px 0 0;padding:0}
+#m-seq li{display:grid;grid-template-columns:66px 1fr;gap:8px;padding:5px 0;border-top:1px solid var(--rule);font-size:13px;color:var(--ink);margin:0}
+#m-seq li b{font:500 12px var(--mono);color:var(--mer)}
+#m-seq li.past b{color:var(--ink3)}
+.p3{background:#d8f0e6;color:#0f5a42}
+</style>
+<section class="card" id="mer">
+  <div class="mbrand"><svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true"><rect y="1" width="22" height="3.4" rx="1" fill="#1d9e75"/><rect y="7.3" width="22" height="3.4" rx="1" fill="#1c2330"/><rect y="13.6" width="22" height="3.4" rx="1" fill="#1c2330"/></svg><b>Meridian</b><span class="tag">Hypothetical scenario</span></div>
+  <span class="eyebrow">Lives that might have been saved</span>
+  <div id="m-big">
+    <div><output id="m-saved"></output><span style="font-size:12px;color:var(--ink2)" id="m-pct"></span></div>
+    <div><span class="eyebrow">Alert issued</span><output id="m-clock"></output><span class="mono" style="font-size:12px;color:var(--ink2)" id="m-dead"></span></div>
+  </div>
+  <div id="m-note"></div>
+  <p class="fine" style="margin-top:8px">Meridian was not deployed in this valley. This panel runs the same estimate as the alert slider above, with a network of sensing nodes, sirens and lights placed along the corridor. Every latency and reach figure is an adjustable assumption, not measured performance.</p>
+
+  <div class="sub"><div class="row"><label class="eyebrow" for="lat">Detect and decide</label><output class="mono" id="lat-o" for="lat" style="font-size:13px"></output></div>
+  <input class="big" id="lat" type="range" min="1" max="10" step="1" value="2" aria-label="Minutes from first detection to alert">
+  <div class="opts"><label style="grid-column:1/-1"><input type="checkbox" id="o-sign">Human co-sign before dispatch, adds 3 minutes</label></div></div>
+
+  <div class="sub"><span class="eyebrow">Transmission, layered</span>
+  <div class="opts">
+    <label><input type="checkbox" id="o-sat" checked>Satellite uplink</label>
+    <label><input type="checkbox" id="o-mesh" checked>Local mesh between nodes</label>
+    <label><input type="checkbox" id="o-cell" checked>Mobile network backhaul</label>
+  </div>
+  <p class="fine" id="m-path" style="margin-top:6px"></p></div>
+
+  <div class="sub"><span class="eyebrow">Warning channels in the valley</span>
+  <div class="opts">
+    <label><input type="checkbox" id="o-ph" checked>Mobile phones</label>
+    <label><input type="checkbox" id="o-sir" checked>Sirens</label>
+    <label><input type="checkbox" id="o-lit" checked>Warning lights and signs</label>
+  </div></div>
+
+  <div class="sub"><span class="eyebrow">Mixture of experts, this event</span>
+  <div class="moe">
+    <span><b>E1</b>Baseline Hydrologist</span><span><b>E2</b>Storm Event Analyst</span><span><b>E3</b>Blockage Detector</span><span><b>E4</b>Tidal / Backwater</span>
+    <span class="on"><b>E5</b>Sediment / Turbidity</span><span class="on"><b>E6</b>Convective Flash</span><span class="on"><b>E7</b>Infrastructure Failure</span><span class="on"><b>E8</b>Multi-Asset Correlator</span>
+  </div>
+  <ol id="m-seq"></ol></div>
+
+  <table>
+    <thead><tr><th>Place</th><th>Flood arrived</th><th>Actual warning</th><th>Meridian</th></tr></thead>
+    <tbody id="m-rows"></tbody>
+  </table>
+</section>
+<style>
+details{margin-top:2px}
+summary{cursor:pointer;font-weight:600}
+.card ul{margin:8px 0 0;padding-left:18px;color:var(--ink2)}
+.card li{margin:4px 0}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-top:10px}
+.facts b{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.facts span{font-size:12px;color:var(--ink2)}
+</style>
+<section class="card">
+  <span class="eyebrow">Along the corridor</span>
+  <div class="facts">
+    <div><b>188 km/h</b><span>estimated speed over the first 20 km</span></div>
+    <div><b>679,295</b><span>text alerts sent at 09:15</span></div>
+    <div><b>41 road bridges</b><span>and 68 suspension bridges hit</span></div>
+    <div><b>7,570 buildings</b><span>damaged, 32,936 people affected</span></div>
+    <div><b>4 of 4 gauges</b><span>upstream stations destroyed before they could warn</span></div>
+    <div><b>13,795 rescued</b><span>by the time the search ended on 5 Oct</span></div>
+  </div>
+</section>
+<section class="card">
+  <span class="eyebrow">What is measured and what is estimated</span>
+  <ul>
+    <li><b style="color:var(--ink)">Reported:</b> the collapse time, arrivals at Rasuwagadhi, Syabrubesi, Betrawati, Malekhu, the 09:15 alert, the official toll and the damage counts. Arrival at Trishuli Bazaar and Devighat is reported as a range (09:25 to 09:45, 09:45 to 10:20); the early end is used. Other arrivals are interpolated.</li>
+    <li><b style="color:var(--ink)">Where lives were lost:</b> the 5,372 total is split between Rasuwa, Nuwakot and Dhading in proportion to the missing-person counts in the mid-September situation reports (foreign nationals counted with Rasuwa), then spread along each district's stretch of river, weighted towards places with the least warning.</li>
+    <li><b style="color:var(--ink)">The what-if:</b> assumes the share of people who get clear rises with usable warning time, reaching about 28% with 7 minutes, 50% with 15 and 75% with 31, never above 95% in any scenario. It is fitted so that a 09:15 alert reproduces the real toll. It is an illustration of scale, not a forecast, and a faster alert also needs sensors that survive and messages people act on.</li>
+    <li><b style="color:var(--ink)">The Meridian scenario:</b> a sensing node about 3 km below the collapse sees the flow roughly a minute after it starts. With satellite or mesh the alert leaves from there; with mobile backhaul alone the first report comes from the border, 8 minutes in. People respond at the same rate as in the what-if. Phones reach people as in the what-if, with a one-minute delivery delay. Sirens are assumed to reach 75% of people and lights 35% within about 15 seconds, combined as independent chances under the same 95% ceiling. Satellite is an independent redundancy layer and can degrade in heavy rain. Which expert handles which signal is indicative.</li>
+    <li>River distances, site positions and the terrain sheets are approximate. The flood path follows the USGS preliminary extent map.</li>
+  </ul>
+  <details><summary style="margin-top:12px">Sources</summary>
+  <ul>
+    <li><a href="https://nset.org.np/wp-content/uploads/2026/09/Situation-Report-19_NDRRMA_20-Sept-2026.pdf">NDRRMA situation report 19</a> (cause, speed, timings)</li>
+    <li><a href="https://en.wikipedia.org/wiki/Timeline_of_the_2026_Nepal_floods">Timeline of the 2026 Nepal floods</a> (gauge and alert times)</li>
+    <li><a href="https://kathmandupost.com/national/2026/09/02/nepal-sent-its-disaster-alert-38-minutes-after-the-glacier-collapse-it-wasn-t-enough">Kathmandu Post</a> (the 38-minute alert)</li>
+    <li><a href="https://nepyork.com/2026/12/02/nepal-flood-death-toll-surpasses-5300-after-3915-long-missing-people-are-declared-dead-including-69-americans/">NepYork, 2 Dec 2026</a> (official toll of 5,372)</li>
+    <li><a href="https://nset.org.np/wp-content/uploads/2026/09/5.pdf">NDRRMA situation report</a> (missing by district)</li>
+    <li><a href="https://en.wikipedia.org/wiki/2026_Nepal_floods">2026 Nepal floods</a> (damage, hydropower, Tibet figures)</li>
+  </ul></details>
+</section>
+</div>
+</main>
+
+<script>
+(() => {
+'use strict';
+const $ = (s) => document.querySelector(s);
+const SVG = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent) => { const n = document.createElementNS(SVG, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const hhmm = (t) => { const m = 8 * 60 + 37 + Math.round(t); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+
+// ---------------------------------------------------------------- geography
+// Flood path traced from the USGS preliminary extent map, in that map's pixels, then cropped to this sheet.
+const MW = 660, MH = 636, S = 660 / 830, OX = 430, OY = 400;
+const RAW = [[1195,490],[1185,470],[1160,440],[1125,433],[1095,440],[1078,455],[1072,480],[1040,497],[1030,518],[1022,555],[1016,595],[1000,634],[975,655],[945,680],[915,712],[885,728],[862,750],[850,790],[840,830],[833,850],[812,885],[797,905],[787,935],[775,962],[757,978],[730,985],[700,985],[675,992],[664,1012],[658,1040],[640,1050],[618,1047],[603,1036],[580,1044],[550,1042],[520,1046],[490,1044],[462,1037]];
+const CTRL = RAW.map((p) => [(p[0] - OX) * S, (p[1] - OY) * S]);
+// control index -> river km (approximate)
+const ANCH = [[0, 0], [7, 20], [8, 23], [11, 35], [19, 62], [21, 70], [24, 78], [32, 100], [37, 122]];
+const PTS = [];   // dense path: [x, y, km]
+{
+  const at = (i) => CTRL[clamp(i, 0, CTRL.length - 1)];
+  for (let i = 0; i < CTRL.length - 1; i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2), steps = 14;
+    let a = 0; while (a < ANCH.length - 2 && ANCH[a + 1][0] <= i) a++;
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps, t2 = t * t, t3 = t2 * t;
+      const q = [0, 1].map((k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3));
+      const f = (i + t - ANCH[a][0]) / (ANCH[a + 1][0] - ANCH[a][0]);
+      PTS.push([q[0], q[1], lerp(ANCH[a][1], ANCH[a + 1][1], f)]);
+    }
+  }
+  const L = CTRL[CTRL.length - 1]; PTS.push([L[0], L[1], 122]);
+}
+function at(km) {
+  km = clamp(km, 0, 122); let lo = 0, hi = PTS.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (PTS[m][2] <= km) lo = m; else hi = m; }
+  const a = PTS[lo], b = PTS[hi], f = (km - a[2]) / Math.max(1e-6, b[2] - a[2]);
+  const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
+  return { x: lerp(a[0], b[0], f), y: lerp(a[1], b[1], f), nx: -dy / n, ny: dx / n, i: lo };
+}
+const dPath = (k0, k1) => { let d = '', a = at(k0), b = at(k1); d = 'M' + a.x.toFixed(1) + ' ' + a.y.toFixed(1); for (let i = a.i + 1; i <= b.i; i++) d += 'L' + PTS[i][0].toFixed(1) + ' ' + PTS[i][1].toFixed(1); return d + 'L' + b.x.toFixed(1) + ' ' + b.y.toFixed(1); };
+
+// ---------------------------------------------------------------- the flood in time: [minutes after 08:37, river km]
+const FRONT = [[0, 0], [8, 20], [9, 23], [13, 35], [43, 62], [50, 70], [70, 78], [131, 100], [193, 122], [195, 122.7]];
+const pw = (tab, x, a, b) => { let i = 1; while (i < tab.length - 1 && tab[i][a] < x) i++; const p = tab[i - 1], q = tab[i]; return lerp(p[b], q[b], clamp((x - p[a]) / (q[a] - p[a]), 0, 1)); };
+const frontKm = (t) => Math.min(122, pw(FRONT, t, 0, 1));
+const arrive = (km) => pw(FRONT, km, 1, 0);
+const speed = (t) => { let i = 1; while (i < FRONT.length - 2 && FRONT[i][0] <= t) i++; return (FRONT[i][1] - FRONT[i - 1][1]) / (FRONT[i][0] - FRONT[i - 1][0]) * 60; };
+
+const PLACES = [
+  { n: 'Langtang Lirung', sub: 'collapse 08:37', km: 0, dx: -12, dy: 22, anchor: 'end', row: false },
+  { n: 'Rasuwagadhi', sub: 'border crossing', km: 20, dx: 12, dy: -6, row: true },
+  { n: 'Timure', km: 23, dx: 12, dy: 8, row: true, small: true },
+  { n: 'Syabrubesi', km: 35, dx: 13, dy: 4, row: true },
+  { n: 'Betrawati', km: 62, dx: 13, dy: 0, row: true },
+  { n: 'Trishuli Bazaar', km: 70, dx: 13, dy: 6, row: true },
+  { n: 'Devighat', km: 78, dx: 12, dy: 14, row: true },
+  { n: 'Galchhi', km: 100, dx: 4, dy: 22, row: true },
+  { n: 'Malekhu', km: 122, dx: 2, dy: -12, row: true }
+];
+const INFRA = [
+  { n: 'Bhote Koshi gauge, Rasuwagadhi', k: 'g', km: 20.3 }, { n: 'Rasuwagadhi hydropower', k: 'h', km: 22 },
+  { n: 'Syabrubesi gauge', k: 'g', km: 35 }, { n: 'Chilime hydropower', k: 'h', km: 36.5 },
+  { n: 'Upper Trishuli 1 (under construction)', k: 'h', km: 44 }, { n: 'Upper Trishuli 3A', k: 'h', km: 52 }, { n: 'Trishuli 3B hub', k: 'h', km: 57 },
+  { n: 'Betrawati gauge', k: 'g', km: 62 }, { n: 'Trishuli hydropower station', k: 'h', km: 69 }, { n: 'Devighat hydropower', k: 'h', km: 78.5 },
+  { n: 'Phurke gauge and bridge, Malekhu', k: 'g', km: 121 }
+];
+const EVENTS = [
+  [0, 'Ice and rock fall from about 5,200 m on Langtang Lirung. Seismometers log it as a magnitude 5.2 event.'],
+  [7, 'CCTV at Gyirong Port, on the Chinese side of the border, records the first destruction.'],
+  [8, 'The surge reaches Rasuwagadhi, 20 km from the source. The customs complex and friendship bridge go.'],
+  [13, 'The Syabrubesi gauge stops transmitting. Three minutes earlier it read a normal 1.62 m.'],
+  [23, 'Flood forecasters in Kathmandu first hear of the flood, by phone from Rasuwa and from Betrawati station staff.'],
+  [38, '679,295 text alerts go out to riverbank areas of Rasuwa, Nuwakot, Dhading and Chitwan.'],
+  [40, 'In Trishuli Bazaar a headteacher, warned by phone from upstream, gets about 900 children out ten minutes ahead of the water.'],
+  [43, 'The Betrawati gauge stops transmitting. Its last reading, 3.55 m, was still under the warning level.'],
+  [50, 'The front reaches Trishuli Bazaar and Bidur.'],
+  [65, 'The last text alerts are still arriving in remote areas, an hour after the collapse.'],
+  [70, 'The flood reaches Devighat.'],
+  [111, 'Forecasters warn Dhading, Galchhi and the Prithvi Highway that the flood is on its way.'],
+  [169, 'The Phurke gauge at Malekhu reports the river above the danger mark.'],
+  [186, 'Phurke bridge and the Malekhu gauge are swept away.'],
+  [193, 'Malekhu is hit. Downstream the flood passes Mugling by 13:00 and reaches Devghat at 15:20.']
+];
+
+// ---------------------------------------------------------------- lives: an estimate, see the notes on the page
+const TOLL = 5372, ACTUAL = 38, DELIVER = 1;
+const DIST = { R: { name: 'Rasuwa', k0: 20, k1: 60, total: 1767 }, N: { name: 'Nuwakot', k0: 60, k1: 88, total: 3240 }, D: { name: 'Dhading', k0: 88, k1: 122, total: 365 } };
+const g = (l) => l <= 0 ? 0 : 1 - Math.exp(-l / 20);
+const esc = (lead) => 0.95 * g(lead);
+const SEG = [];
+for (const key in DIST) { const d = DIST[key]; let sw = 0; const mine = [];
+  for (let k = d.k0; k < d.k1; k++) { const a = arrive(k + 0.5), w = 1 - esc(a - ACTUAL - DELIVER); sw += w; mine.push({ d: key, km: k + 0.5, a, w }); }
+  for (const s of mine) { s.exposed = d.total / sw; s.base = s.exposed * s.w; SEG.push(s); } }
+const deathsAt = (s, X) => s.exposed * (1 - esc(s.a - X - DELIVER));
+// Meridian scenario: when the alert leaves, and which channels carry it
+const M = { lat: 2, sign: false, sat: true, mesh: true, cell: true, ph: true, sir: true, lit: true, X: 3, live: true, delay: 1 };
+const CH = { ph: [1, 1], sir: [0.75, 0.25], lit: [0.35, 0.25] };
+function merUpdate() {
+  const src = M.sat || M.mesh; M.live = (src || M.cell) && (M.ph || M.sir || M.lit);
+  M.detect = src ? arrive(3) : arrive(20);
+  M.X = M.live ? M.detect + M.lat + (M.sign ? 3 : 0) : ACTUAL;
+  M.delay = M.live ? Math.min(...Object.keys(CH).filter((k) => M[k]).map((k) => CH[k][1])) : DELIVER;
+}
+const escM = (l) => { if (!M.live) return esc(l - DELIVER); let miss = 1; for (const k in CH) if (M[k]) miss *= 1 - CH[k][0] * g(l - CH[k][1]); return 0.95 * (1 - miss); };
+const deathsM = (s) => s.exposed * (1 - escM(s.a - M.X));
+const totalM = () => SEG.reduce((n, s) => n + deathsM(s), 0);
+let mode = 'm';
+const scDeaths = (s) => mode === 'm' ? deathsM(s) : deathsAt(s, st.X);
+const scLead = (a) => mode === 'm' ? a - M.X - M.delay : a - st.X - DELIVER;
+const scX = () => mode === 'm' ? M.X : st.X;
+const totalAt = (X) => SEG.reduce((n, s) => n + deathsAt(s, X), 0);
+
+// ---------------------------------------------------------------- build the model
+const world = $('#world'), stage = $('#stage');
+// terrain: a schematic valley cut into the land around the river, sliced into paper sheets every 1,000 m
+const LEVELS = [-1, 1000, 2000, 3000, 4000, 5000];
+const TINT = [[132, 172, 126], [163, 193, 133], [197, 206, 152], [208, 198, 164], [214, 211, 204], [247, 248, 249]];
+const bands = [];
+{
+  const hash = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+  const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1); return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy; };
+  const fbm = (x, y) => vn(x, y) * 0.5 + vn(x * 2.03, y * 2.03) * 0.25 + vn(x * 4.1, y * 4.1) * 0.125 + vn(x * 8.3, y * 8.3) * 0.0625;
+  const BED = [[0, 5200], [3, 3800], [20, 1800], [35, 1460], [62, 620], [70, 540], [78, 480], [100, 400], [122, 350]];
+  const pts = PTS.filter((p, i) => i % 3 === 0);
+  const H = new Float32Array(MW * MH), KMPX = 0.0957 / S;
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    let best = 1e9, bk = 0;
+    for (let i = 0; i < pts.length; i++) { const dx = x - pts[i][0], dy = y - pts[i][1], d = dx * dx + dy * dy; if (d < best) { best = d; bk = pts[i][2]; } }
+    const d = Math.sqrt(best) * KMPX, north = 1 - clamp((y - 60) / 480, 0, 1);
+    const amp = lerp(750, 4700, north * north * (3 - 2 * north));
+    const n = fbm(x / 70 + 3, y / 70 + 9);
+    H[y * MW + x] = pw(BED, bk, 0, 1) + amp * (1 - Math.exp(-d / 5.5)) * (0.55 + 0.9 * n) + (fbm(x / 18, y / 18) - 0.47) * 260 * (0.3 + north);
+  }
+  LEVELS.forEach((lv, b) => {
+    const c = document.createElement('canvas'); c.width = MW; c.height = MH; c.className = 'layer band';
+    const g = c.getContext('2d'), img = g.createImageData(MW, MH), px = img.data, col = TINT[b];
+    for (let i = 0; i < H.length; i++) {
+      const h = H[i], a = clamp((h - lv) / 26 + 0.5, 0, 1); if (a <= 0) continue;
+      const line = (h % 250) < 16 ? 0.9 : 1, edge = h - lv < 60 && b ? 1.06 : 1, tooth = 0.985 + 0.03 * hash(i % MW, (i / MW) | 0);
+      const k = line * edge * tooth, o = i * 4;
+      px[o] = col[0] * k; px[o + 1] = col[1] * k; px[o + 2] = col[2] * k; px[o + 3] = a * 255;
+    }
+    g.putImageData(img, 0, 0); world.appendChild(c); bands.push(c);
+  });
+}
+function sheet(id, label) {
+  const d = document.createElement('div'); d.className = 'layer sheet'; d.id = id;
+  const s = el('svg', { viewBox: `0 0 ${MW} ${MH}` }, d); el('rect', { class: 'frame', x: .5, y: .5, width: MW - 1, height: MH - 1, rx: 3 }, s);
+  const t = document.createElement('span'); t.className = 'tab'; t.textContent = label; d.appendChild(t);
+  world.appendChild(d); return { el: d, svg: s, tab: t };
+}
+const Lflood = sheet('L-flood', '1  Flood'), Linfra = sheet('L-infra', '2  Infrastructure'), Lpeople = sheet('L-people', '3  People'), Lwarn = sheet('L-warn', '4  Warning'), Lmer = sheet('L-mer', '5  Meridian');
+const sheets = [Lflood, Linfra, Lpeople, Lwarn, Lmer];
+
+// flood sheet
+{
+  const s = Lflood.svg;
+  const reg = (t, x, y) => { el('text', { class: 'region', x, y }, s).textContent = t; };
+  reg('TIBET, CHINA', 388, 26); reg('NEPAL', 96, 300);
+  const kx = (975 - OX) * S, ky = (1175 - OY) * S;
+  el('circle', { cx: kx, cy: ky, r: 3.5, fill: 'none', stroke: 'rgba(28,35,48,.6)', 'stroke-width': 1.3 }, s);
+  el('text', { class: 'region', x: kx + 9, y: ky + 4 }, s).textContent = 'KATHMANDU';
+  el('path', { d: dPath(0, 122), fill: 'none', stroke: 'rgba(255,255,255,.75)', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, s);
+  el('path', { d: dPath(0, 122), fill: 'none', stroke: 'var(--water)', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, s);
+}
+const floodCase = el('path', { fill: 'none', stroke: 'rgba(255,255,255,.9)', 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, Lflood.svg);
+const floodLine = el('path', { fill: 'none', stroke: 'var(--red)', 'stroke-width': 5.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, Lflood.svg);
+const frontHalo = el('circle', { r: 13, fill: 'rgba(226,72,43,.22)' }, Lflood.svg);
+const frontDot = el('circle', { r: 6.5, fill: 'var(--red)', stroke: '#fff', 'stroke-width': 2.5 }, Lflood.svg);
+{ const o = at(0); el('path', { d: `M${o.x - 7} ${o.y + 6}L${o.x} ${o.y - 8}L${o.x + 7} ${o.y + 6}Z`, fill: 'var(--ink)', stroke: '#fff', 'stroke-width': 1.5 }, Lflood.svg); }
+
+// infrastructure sheet
+for (const m of INFRA) {
+  const p = at(m.km);
+  m.el = m.k === 'h' ? el('rect', { x: p.x - 5, y: p.y - 5, width: 10, height: 10, rx: 1.5, stroke: '#fff', 'stroke-width': 1.5 }, Linfra.svg)
+                     : el('path', { d: `M${p.x - 6.5} ${p.y + 5.5}L${p.x} ${p.y - 6.5}L${p.x + 6.5} ${p.y + 5.5}Z`, stroke: '#fff', 'stroke-width': 1.5 }, Linfra.svg);
+  el('title', {}, m.el).textContent = m.n;
+}
+
+// people sheet: one dot for every ten lives in the estimate, beside the river
+const DOTS = [];
+{
+  let seed = 7; const rnd = () => { seed = (seed * 1664525 + 1013904223) | 0; return ((seed >>> 8) & 0xffff) / 65536; };
+  let carry = 0;
+  for (const s of SEG) {
+    carry += s.base / 10; const n = Math.floor(carry); carry -= n; s.dots = [];
+    for (let i = 0; i < n; i++) {
+      const p = at(s.km - 0.5 + rnd()), side = rnd() < 0.5 ? -1 : 1, off = 9 + rnd() * rnd() * 30;
+      const c = el('circle', { cx: (p.x + p.nx * side * off).toFixed(1), cy: (p.y + p.ny * side * off).toFixed(1), r: 2.1, 'stroke-width': 1 }, Lpeople.svg);
+      s.dots.push(c); DOTS.push(c);
+    }
+  }
+  for (const pl of PLACES) {
+    const p = at(pl.km); pl.a = arrive(pl.km);
+    pl.dot = el('circle', { cx: p.x, cy: p.y, r: pl.small ? 3 : 4.2, fill: '#fff', stroke: 'var(--ink)', 'stroke-width': 1.6 }, Lpeople.svg);
+    const t = el('text', { class: 'place', x: p.x + pl.dx, y: p.y + pl.dy, 'text-anchor': pl.anchor || 'start' }, Lpeople.svg); t.textContent = pl.n;
+    if (pl.small) t.style.fontSize = '13px';
+    const u = el('text', { x: p.x + pl.dx, y: p.y + pl.dy + 12, 'text-anchor': pl.anchor || 'start' }, Lpeople.svg);
+    u.textContent = pl.sub && pl.km === 0 ? pl.sub : hhmm(pl.a) + (pl.sub ? ' · ' + pl.sub : '');
+  }
+}
+
+// warning sheet: each kilometre of river coloured by how much warning it had
+const WSEG = [];
+for (let k = 20; k < 122; k++) WSEG.push({ km: k + 0.5, a: arrive(k + 0.5), el: el('path', { d: dPath(k, k + 1.04), fill: 'none', 'stroke-width': 13, 'stroke-linecap': 'butt', opacity: .55 }, Lwarn.svg) });
+const sentG = el('g', {}, Lwarn.svg);
+const sentRing = el('circle', { r: 11, fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-dasharray': '3 3' }, sentG);
+const sentText = el('text', { 'text-anchor': 'end' }, sentG);
+const leadTexts = PLACES.filter((p) => p.row && !p.small).map((pl) => { const p = at(pl.km); return { pl, el: el('text', { x: p.x - 14, y: p.y + 4, 'text-anchor': 'end' }, Lwarn.svg) }; });
+
+// Meridian sheet: sensing nodes on the valley side, mesh between them, satellite uplinks, sirens and lights at the settlements
+const MNODE = [3, 12, 20, 28, 35, 44, 52, 62, 70, 78, 89, 100, 111, 122].map((km) => { const p = at(km); return { km, x: p.x - p.nx * 19, y: p.y - p.ny * 19, sat: [3, 20, 35, 62, 78, 122].includes(km) }; });
+const meshLine = el('path', { d: 'M' + MNODE.map((n) => n.x.toFixed(1) + ' ' + n.y.toFixed(1)).join('L'), fill: 'none', stroke: 'var(--mer)', 'stroke-width': 1.6, 'stroke-dasharray': '2 4', 'stroke-linecap': 'round' }, Lmer.svg);
+for (const n of MNODE) {
+  n.ring = el('circle', { cx: n.x, cy: n.y, r: 10.5, fill: 'none', stroke: 'var(--mer)', 'stroke-width': 1.3 }, Lmer.svg);
+  n.el = el('path', { d: `M${n.x} ${n.y - 6.5}L${n.x + 6.5} ${n.y}L${n.x} ${n.y + 6.5}L${n.x - 6.5} ${n.y}Z`, stroke: '#fff', 'stroke-width': 1.4 }, Lmer.svg);
+}
+const SIREN = PLACES.filter((p) => p.row).map((pl) => { const p = at(pl.km), x = p.x + p.nx * 17, y = p.y + p.ny * 17, gEl = el('g', {}, Lmer.svg);
+  const w2 = el('circle', { cx: x, cy: y, r: 17, fill: 'rgba(29,158,117,.10)', stroke: 'var(--mer)', 'stroke-width': 1 }, gEl), w1 = el('circle', { cx: x, cy: y, r: 10.5, fill: 'rgba(29,158,117,.18)', stroke: 'var(--mer)', 'stroke-width': 1.2 }, gEl);
+  const c = el('circle', { cx: x, cy: y, r: 4.6, stroke: '#fff', 'stroke-width': 1.4 }, gEl); return { pl, waves: [w1, w2], c }; });
+const merText = (() => { const n = MNODE[0]; return el('text', { x: n.x - 16, y: n.y - 14, 'text-anchor': 'end' }, Lmer.svg); })();
+
+// ---------------------------------------------------------------- charts
+const TD = { svg: $('#td'), x: (t) => 34 + t / 195 * 400, y: (km) => 12 + km / 122 * 158 };
+{
+  const s = TD.svg;
+  for (const pl of PLACES.filter((p) => !p.small && p.km > 0)) { el('line', { class: 'grid', x1: 34, x2: 434, y1: TD.y(pl.km), y2: TD.y(pl.km) }, s); }
+  for (const pl of PLACES.filter((p) => [20, 35, 62, 78, 100, 122].includes(p.km))) el('text', { x: 30, y: TD.y(pl.km) + 3, 'text-anchor': 'end' }, s).textContent = pl.km;
+  el('text', { x: 4, y: 9 }, s).textContent = 'km';
+  for (const t of [23, 83, 143]) { el('text', { x: TD.x(t), y: 190, 'text-anchor': 'middle' }, s).textContent = hhmm(t); el('line', { class: 'grid', x1: TD.x(t), x2: TD.x(t), y1: 12, y2: 174 }, s); }
+  TD.none = el('rect', { x: 34, y: TD.y(20), fill: 'rgba(226,72,43,.12)' }, s);
+  TD.leads = el('g', {}, s);
+  el('path', { d: FRONT.map((p, i) => (i ? 'L' : 'M') + TD.x(p[0]).toFixed(1) + ' ' + TD.y(Math.min(122, p[1])).toFixed(1)).join(''), fill: 'none', stroke: 'var(--red)', 'stroke-width': 2, 'stroke-linejoin': 'round' }, s);
+  TD.alert = el('line', { y1: 8, y2: 174, stroke: 'var(--safe)', 'stroke-width': 1.6 }, s);
+  TD.alertT = el('text', { y: 8, style: 'fill:var(--safe)' }, s);
+  TD.mer = el('line', { y1: 8, y2: 174, stroke: 'var(--mer)', 'stroke-width': 1.6 }, s);
+  TD.merT = el('text', { y: 20, style: 'fill:var(--mer)' }, s);
+  TD.now = el('line', { y1: 12, y2: 174, stroke: 'var(--ink)', 'stroke-width': 1, 'stroke-dasharray': '2 3' }, s);
+  TD.cur = el('circle', { r: 4.5, fill: '#fff', stroke: 'var(--red)', 'stroke-width': 2.5 }, s);
+  for (const pl of PLACES.filter((p) => [20, 62, 78, 122].includes(p.km))) el('text', { x: 432, y: TD.y(pl.km) - 4, 'text-anchor': 'end', style: 'fill:var(--ink2)' }, s).textContent = pl.n;
+}
+const CV = { svg: $('#curve'), max: totalAt(60), x: (m) => 40 + m / 60 * 394, y: (n) => 128 - n / (Math.ceil(totalAt(60) / 1000) * 1000) * 114 };
+{
+  const s = CV.svg, top = Math.ceil(CV.max / 1000) * 1000;
+  for (let n = 0; n <= top; n += 2000) { el('line', { class: 'grid', x1: 40, x2: 434, y1: CV.y(n), y2: CV.y(n) }, s); el('text', { x: 36, y: CV.y(n) + 3, 'text-anchor': 'end' }, s).textContent = fmt(n); }
+  for (const m of [0, 15, 30, 45, 60]) el('text', { x: CV.x(m), y: 144, 'text-anchor': 'middle' }, s).textContent = hhmm(m);
+  let d = ''; for (let m = 0; m <= 60; m++) d += (m ? 'L' : 'M') + CV.x(m).toFixed(1) + ' ' + CV.y(totalAt(m)).toFixed(1);
+  el('path', { d: d + `L${CV.x(60)} ${CV.y(0)}L${CV.x(0)} ${CV.y(0)}Z`, fill: 'rgba(226,72,43,.10)' }, s);
+  el('path', { d, fill: 'none', stroke: 'var(--red)', 'stroke-width': 2 }, s);
+  el('line', { x1: CV.x(ACTUAL), x2: CV.x(ACTUAL), y1: CV.y(TOLL), y2: CV.y(0), stroke: 'var(--ink3)', 'stroke-dasharray': '2 3' }, s);
+  el('circle', { cx: CV.x(ACTUAL), cy: CV.y(TOLL), r: 3.5, fill: 'var(--ink)' }, s);
+  el('text', { x: CV.x(ACTUAL) + 7, y: CV.y(TOLL) + 14, style: 'fill:var(--ink2)' }, s).textContent = '09:15 actual, 5,372';
+  CV.cur = el('circle', { r: 5, fill: '#fff', stroke: 'var(--safe)', 'stroke-width': 2.5 }, s);
+}
+const rows = $('#rows'), rowEls = PLACES.filter((p) => p.row).map((pl) => {
+  const tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td>';
+  tr.children[0].textContent = pl.n; tr.children[1].textContent = hhmm(pl.a) + ([70, 78, 100, 23].includes(pl.km) ? '*' : '');
+  rows.appendChild(tr); return { pl, tr };
+});
+{ const tr = document.createElement('tr'); tr.innerHTML = '<td colspan="4" style="color:var(--ink3);font-size:12px;text-align:left;font-family:var(--body)">* interpolated, or the early end of a reported range</td>'; rows.appendChild(tr); }
+const mRowEls = PLACES.filter((p) => p.row).map((pl) => { const tr = document.createElement('tr'); tr.innerHTML = '<td></td><td></td><td></td><td></td>'; tr.children[0].textContent = pl.n; tr.children[1].textContent = hhmm(pl.a); $('#m-rows').appendChild(tr); return { pl, tr }; });
+const mmss = (t) => { const sec = Math.round((8 * 60 + 37 + t) * 60); return String(Math.floor(sec / 3600)).padStart(2, '0') + ':' + String(Math.floor(sec / 60) % 60).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); };
+const pill = (lead) => lead <= 0 ? '<span class="pill p0">none</span>' : `<span class="pill ${lead < 10 ? 'p1' : 'p2'}">${Math.round(lead)} min</span>`;
+
+// ---------------------------------------------------------------- state and drawing
+const st = { t: 50, X: ACTUAL, e: 0.78, yaw: -18, tilt: 54, lastE: 0.78 };
+const timeEl = $('#time'), alertEl = $('#alert'), sepEl = $('#sep'), toggle = $('#toggle');
+
+function pose() {
+  const w = stage.clientWidth, sc = Math.min(1.1, w / 1010);
+  world.style.transform = `scale(${sc}) translateY(${70 * st.e}px) rotateX(${st.tilt}deg) rotateZ(${st.yaw}deg)`;
+  const e = st.e; let z = 0;
+  bands.forEach((c, i) => { z = i * (0.6 + 10 * e); c.style.transform = `translateZ(${z}px)`; });
+  sheets.forEach((s, i) => { const zz = z + 4 + (i + 1) * (1 + 38 * e); s.el.style.transform = `translateZ(${zz}px)`; s.el.style.setProperty('--fa', (0.16 * e).toFixed(3)); s.el.style.setProperty('--sa', (0.3 * e).toFixed(3)); s.el.style.setProperty('--ta', clamp(e * 3 - 0.6, 0, 1).toFixed(2)); });
+  toggle.textContent = e > 0.05 ? 'Put it back together' : 'Pull it apart';
+}
+
+function draw() {
+  const t = st.t, X = scX(), km = frontKm(t), p = at(km), SC = mode === 'm' ? 'var(--mer)' : 'var(--safe)';
+  // flood
+  const d = dPath(0, Math.max(0.2, km)); floodLine.setAttribute('d', d); floodCase.setAttribute('d', d);
+  for (const c of [frontDot, frontHalo]) { c.setAttribute('cx', p.x); c.setAttribute('cy', p.y); }
+  // infrastructure
+  let hit = 0; for (const m of INFRA) { const on = km >= m.km; if (on) hit++; m.el.setAttribute('fill', on ? 'var(--red)' : 'var(--ink)'); }
+  // people
+  let lost = 0, carry = 0; const by = { R: 0, N: 0, D: 0 }, tot = { R: 0, N: 0, D: 0 };
+  for (const s of SEG) {
+    const dd = scDeaths(s), passed = km >= s.km; tot[s.d] += dd; if (passed) { lost += dd; by[s.d] += dd; }
+    carry += Math.max(0, s.base - dd) / 10; let saved = Math.min(s.dots.length, Math.floor(carry + 1e-9)); carry -= saved;
+    s.dots.forEach((c, i) => { const sv = i < saved; c.setAttribute('fill', passed ? (sv ? SC : 'var(--red)') : (sv ? 'rgba(29,158,117,.22)' : 'rgba(255,255,255,.75)')); c.setAttribute('stroke', passed ? 'rgba(255,255,255,.9)' : (sv ? SC : 'var(--ink)')); });
+  }
+  for (const pl of PLACES) pl.dot.setAttribute('fill', km >= pl.km ? 'var(--red)' : '#fff');
+  // warning
+  const sent = t >= X;
+  for (const w of WSEG) { const lead = scLead(w.a); w.el.setAttribute('stroke', lead <= 0 ? '#e2482b' : lead < 10 ? '#d99a1c' : '#1f7a8c'); w.el.setAttribute('opacity', sent ? .6 : .16); }
+  const sp = at(frontKm(X)); sentG.setAttribute('transform', `translate(${sp.x.toFixed(1)} ${sp.y.toFixed(1)})`); sentG.setAttribute('opacity', sent ? 1 : .35);
+  sentText.setAttribute('x', -17); sentText.setAttribute('y', -8); sentText.textContent = (sent ? 'alert sent ' : 'alert due ') + hhmm(X) + (frontKm(X) > 1 ? ', flood here' : '');
+  for (const l of leadTexts) { const lead = scLead(l.pl.a); l.el.textContent = lead <= 0 ? 'no warning' : Math.round(lead) + ' min'; l.el.setAttribute('opacity', sent ? 1 : .4); }
+  Lwarn.tab.textContent = '4  Warning' + (sent ? '' : ' (not sent yet)');
+
+  // Meridian sheet
+  { const on = M.live && t >= M.X, any = M.sir || M.lit;
+    Lmer.el.style.opacity = mode === 'm' ? 1 : .4;
+    meshLine.setAttribute('opacity', M.mesh ? .9 : 0);
+    for (const n of MNODE) { n.ring.setAttribute('opacity', M.sat && n.sat ? 1 : 0); n.el.setAttribute('fill', km >= n.km ? 'var(--ink)' : 'var(--mer)'); }
+    for (const sr of SIREN) { sr.c.setAttribute('fill', any ? (on ? 'var(--mer)' : '#9aa3b0') : 'none'); sr.c.setAttribute('opacity', any ? 1 : 0); sr.waves.forEach((w) => w.setAttribute('opacity', on && any ? 1 : 0)); }
+    merText.textContent = !M.live ? 'no Meridian alert' : (on ? 'Meridian alert ' : 'Meridian alert due ') + hhmm(M.X);
+    Lmer.tab.textContent = '5  Meridian' + (on ? ', sirens sounding' : '');
+    document.querySelectorAll('#m-seq li').forEach((li) => li.classList.toggle('past', +li.dataset.t <= t)); }
+  // clock card
+  $('#clock').textContent = hhmm(t); $('#plus').textContent = '+' + t + ' min after the collapse';
+  const d0 = km < 20 ? 'in Tibet' : km < 60 ? 'Rasuwa district' : km < 88 ? 'Nuwakot district' : 'Dhading district';
+  $('#where').textContent = d0;
+  $('#n-km').innerHTML = km.toFixed(km < 100 ? 1 : 0) + '<span>km</span>';
+  $('#n-v').innerHTML = (t >= 193 ? '~20' : Math.round(speed(t))) + '<span>km/h</span>';
+  $('#n-inf').innerHTML = hit + '<span>of ' + INFRA.length + '</span>';
+  let ev = EVENTS[0]; for (const e of EVENTS) if (e[0] <= t) ev = e;
+  $('#now').innerHTML = '<b>' + hhmm(ev[0]) + '</b>' + ev[1];
+  const nx = PLACES.find((pl) => pl.km > km + 1e-6);
+  if (nx) { const eta = nx.a - t, lead = scLead(nx.a);
+    $('#next').textContent = `${nx.n} is next, in ${eta < 1.5 ? 'about a minute' : Math.round(eta) + ' minutes'}. ` + (lead <= 0 ? 'The alert comes too late to help there.' : sent ? `Its alert landed ${Math.round(lead)} minutes ahead of the water.` : `Its alert has not been sent yet.`);
+  } else $('#next').textContent = 'The front has left this map. It reaches Devghat, 180 km from the source, at 15:20.';
+  timeEl.style.setProperty('--trk', `linear-gradient(90deg,var(--red) ${t / 195 * 100}%,#e6e8ec ${t / 195 * 100}%)`);
+  TD.now.setAttribute('x1', TD.x(t)); TD.now.setAttribute('x2', TD.x(t)); TD.cur.setAttribute('cx', TD.x(t)); TD.cur.setAttribute('cy', TD.y(km));
+
+  // toll card
+  $('#lost').textContent = fmt(lost);
+  const dt = t > 0 ? (lost - SEG.reduce((n, s) => n + (frontKm(t - 1) >= s.km ? scDeaths(s) : 0), 0)) : 0;
+  $('#rate').textContent = dt >= 0.5 ? '+' + fmt(dt) + ' in the last minute' : '';
+  const all = tot.R + tot.N + tot.D;
+  $('#lost-of').textContent = Math.abs(all - TOLL) < 1 ? `of 5,372 in the official toll. Estimated by position.` : mode === 'm' ? `of an estimated ${fmt(all)} in the Meridian scenario, alert at ${hhmm(X)}.` : `of an estimated ${fmt(all)} if the alert goes out at ${hhmm(X)}.`;
+  for (const k in by) { $('#f-' + k).style.width = Math.min(100, by[k] / DIST[k].total * 100) + '%'; $('#o-' + k).textContent = fmt(by[k]) + ' / ' + fmt(tot[k]); }
+}
+
+function drawAlert() {
+  const X = st.X, n = totalAt(X), diff = TOLL - n;
+  $('#a-clock').textContent = hhmm(X) + ', +' + X + ' min';
+  $('#a-dead').textContent = fmt(n);
+  $('#a-lbl').textContent = diff >= 0 ? 'Lives saved' : 'More lives lost'; const o = $('#a-saved'); o.textContent = fmt(Math.abs(diff)); o.style.color = diff >= 0 ? 'var(--safe)' : 'var(--red)';
+  const per = X > 0 ? n - totalAt(X - 1) : totalAt(1) - n, avg = (TOLL - totalAt(0)) / ACTUAL;
+  $('#a-min').innerHTML = X === ACTUAL
+    ? `At 09:15 the flood had already run ${frontKm(X).toFixed(0)} km. One minute sooner would have saved about <b>${fmt(per)} lives</b>. An alert at the moment of collapse, about <b>${fmt(TOLL - totalAt(0))}</b>.`
+    : X < ACTUAL ? `Sending at ${hhmm(X)} gives back ${ACTUAL - X} minutes. Around here each further minute is worth about <b>${fmt(per)} lives</b>. Over the whole 38 minutes the average is <b>${fmt(avg)} a minute</b>.`
+    : `Every minute after 09:15 costs about <b>${fmt(per)} more lives</b> at this point.`;
+  CV.cur.setAttribute('cx', CV.x(X)); CV.cur.setAttribute('cy', CV.y(n));
+  TD.alert.setAttribute('x1', TD.x(X)); TD.alert.setAttribute('x2', TD.x(X));
+  TD.alertT.setAttribute('x', TD.x(X) + 4); TD.alertT.textContent = 'alert ' + hhmm(X);
+  const yk = TD.y(Math.max(20, frontKm(X + DELIVER))); TD.none.setAttribute('width', Math.max(0, TD.x(X) - 34)); TD.none.setAttribute('height', Math.max(0, yk - TD.y(20)));
+  TD.leads.textContent = '';
+  for (const pl of PLACES.filter((p) => p.row && !p.small)) { const lead = pl.a - X - DELIVER; if (lead > 0) el('line', { x1: TD.x(X + DELIVER), x2: TD.x(pl.a), y1: TD.y(pl.km), y2: TD.y(pl.km), stroke: lead < 10 ? 'var(--amber)' : 'var(--safe)', 'stroke-width': 3, 'stroke-linecap': 'round', opacity: .8 }, TD.leads); }
+  for (const r of rowEls) { r.tr.children[2].innerHTML = pill(r.pl.a - ACTUAL - DELIVER); r.tr.children[3].innerHTML = pill(r.pl.a - X - DELIVER); }
+  draw();
+}
+
+function drawMer() {
+  merUpdate();
+  const n = totalM(), saved = TOLL - n, sv = { R: 0, N: 0, D: 0 }; for (const s of SEG) sv[s.d] += s.base - deathsM(s);
+  $('#m-saved').textContent = fmt(Math.max(0, saved)); $('#m-pct').textContent = saved > 0.5 ? `of 5,372, about ${Math.round(saved / TOLL * 100)}%` : 'no change from what happened';
+  $('#m-clock').textContent = M.live ? hhmm(M.X) : 'none'; $('#m-dead').textContent = `est. ${fmt(n)} lives lost`;
+  $('#lat-o').textContent = M.lat + ' min';
+  const lead = (km) => Math.max(0, Math.round(arrive(km) - M.X - M.delay));
+  $('#m-note').innerHTML = !M.live ? 'With no transmission path or no warning channel there is no Meridian alert, and the outcome is the 09:15 text alert.'
+    : `The alert leaves <b>${Math.round(ACTUAL - M.X)} minutes before</b> the 09:15 text. Rasuwagadhi gets ${lead(20)} minutes, Syabrubesi ${lead(35)}, Betrawati ${lead(62)}, Trishuli Bazaar ${lead(70)}. Saved by district: Rasuwa <b>${fmt(sv.R)}</b>, Nuwakot <b>${fmt(sv.N)}</b>, Dhading <b>${fmt(sv.D)}</b>.`;
+  const src = M.sat || M.mesh;
+  $('#m-path').textContent = !(src || M.cell) ? 'No path out of the valley. Nothing is sent.'
+    : M.sat && M.mesh ? 'The source node reports by satellite and by mesh. Losing either one changes nothing. Losing both delays the first report by about 7 minutes, until the flood reaches mobile coverage at the border.'
+    : src ? `The source node reports by ${M.sat ? 'satellite' : 'mesh'} only. One path left: lose it and the first report waits for mobile coverage at the border, about 7 minutes later.`
+    : 'Mobile backhaul only. The upper catchment has no coverage, so the first report comes from the border, 8 minutes after the collapse.';
+  const seq = [[M.detect, `${src ? 'Source node, 3 km below the face' : 'Border node at Rasuwagadhi'}: radar, camera and seismic sensing register the flow.`],
+    [M.detect + M.lat * 0.35, 'On the edge node, E6 flags a flash rise and E5 a debris-laden flow. E7 watches for nodes going silent.'],
+    [M.X - (M.sign ? 3 : 0), 'E8 correlates across nodes, rules out an earthquake-only signal and raises a valley-wide alert.' + (M.sign ? ' It waits for a human co-sign.' : ' It dispatches on its own authority.')],
+    [M.X, 'The alert goes out to ' + ['ph', 'sir', 'lit'].filter((k) => M[k]).map((k) => ({ ph: 'phones', sir: 'sirens', lit: 'warning lights and signs' })[k]).join(', ') + ' along 100 km of river.']];
+  $('#m-seq').innerHTML = M.live ? seq.map((e) => `<li data-t="${e[0].toFixed(2)}"><b>${mmss(e[0])}</b><span>${e[1]}</span></li>`).join('') : '';
+  for (const r of mRowEls) { const l = r.pl.a - M.X - M.delay; r.tr.children[2].innerHTML = pill(r.pl.a - ACTUAL - DELIVER); r.tr.children[3].innerHTML = l <= 0 ? '<span class="pill p0">none</span>' : `<span class="pill ${l < 10 ? 'p1' : 'p3'}">${Math.round(l)} min</span>`; }
+  TD.mer.setAttribute('x1', TD.x(M.X)); TD.mer.setAttribute('x2', TD.x(M.X)); TD.mer.setAttribute('opacity', M.live ? 1 : 0);
+  TD.merT.setAttribute('x', TD.x(M.X) + 4); TD.merT.textContent = M.live ? 'Meridian ' + hhmm(M.X) : '';
+  draw();
+}
+function setMode(m) { mode = m; $('#m-a').setAttribute('aria-pressed', m === 'a'); $('#m-m').setAttribute('aria-pressed', m === 'm'); $('#lg-s').style.background = m === 'm' ? 'var(--mer)' : 'var(--safe)'; draw(); }
+$('#m-a').addEventListener('click', () => setMode('a')); $('#m-m').addEventListener('click', () => setMode('m'));
+$('#lat').addEventListener('input', (e) => { M.lat = +e.target.value; mode = 'm'; setMode('m'); drawMer(); });
+for (const [id, k] of [['o-sign', 'sign'], ['o-sat', 'sat'], ['o-mesh', 'mesh'], ['o-cell', 'cell'], ['o-ph', 'ph'], ['o-sir', 'sir'], ['o-lit', 'lit']]) $('#' + id).addEventListener('change', (e) => { M[k] = e.target.checked; setMode('m'); drawMer(); });
+
+// ---------------------------------------------------------------- controls
+let timer = null;
+const stop = () => { if (timer) { clearInterval(timer); timer = null; $('#play').textContent = 'Play'; } };
+const setT = (t) => { st.t = clamp(Math.round(t), 0, 195); timeEl.value = st.t; draw(); };
+timeEl.addEventListener('input', () => { stop(); setT(+timeEl.value); });
+$('#back').addEventListener('click', () => { stop(); setT(st.t - 1); });
+$('#fwd').addEventListener('click', () => { stop(); setT(st.t + 1); });
+$('#reset').addEventListener('click', () => { stop(); setT(0); });
+$('#play').addEventListener('click', () => {
+  if (timer) return stop();
+  if (st.t >= 195) setT(0);
+  $('#play').textContent = 'Pause';
+  timer = setInterval(() => { if (st.t >= 195) return stop(); setT(st.t + 1); }, 140);
+});
+alertEl.addEventListener('input', () => { st.X = +alertEl.value; setMode('a'); drawAlert(); });
+sepEl.addEventListener('input', () => { st.e = sepEl.value / 100; if (st.e > 0.05) st.lastE = st.e; pose(); });
+toggle.addEventListener('click', () => {
+  const to = st.e > 0.05 ? 0 : (st.lastE || 0.78), from = st.e, t0 = performance.now();
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const step = (now) => { const f = still ? 1 : clamp((now - t0) / 600, 0, 1), k = f * f * (3 - 2 * f); st.e = lerp(from, to, k); sepEl.value = st.e * 100; pose(); if (f < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+});
+let drag = null;
+stage.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, yaw: st.yaw, tilt: st.tilt }; stage.setPointerCapture(e.pointerId); stage.classList.add('turning'); });
+stage.addEventListener('pointermove', (e) => { if (!drag) return; st.yaw = clamp(drag.yaw + (e.clientX - drag.x) * 0.3, -80, 80); st.tilt = clamp(drag.tilt - (e.clientY - drag.y) * 0.3, 0, 74); pose(); });
+const end = () => { drag = null; stage.classList.remove('turning'); };
+stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+addEventListener('resize', pose);
+
+merUpdate(); pose(); drawAlert(); drawMer();
+})();
+</script>
+</body>
+</html>
